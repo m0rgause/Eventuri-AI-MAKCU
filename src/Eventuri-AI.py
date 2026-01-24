@@ -94,6 +94,24 @@ class EventuriGUI(ctk.CTk, GUISections, GUICallbacks):
 
         # Bind resize event
         self.bind("<Configure>", self.on_window_resize)
+        
+        # Bind mousewheel to main scrollable frame for all child widgets
+        self._bind_mousewheel_to_children(self.main_frame)
+    
+    def _bind_mousewheel_to_children(self, widget):
+        """Bind mousewheel scroll to parent scrollable frame for all children"""
+        def _on_mousewheel(event):
+            # Scroll the main frame
+            self.main_frame._parent_canvas.yview_scroll(int(-1*(event.delta/120)), "units")
+        
+        # Bind to the widget itself (skip sliders to not interfere with their interaction)
+        widget_type = type(widget).__name__
+        if "Slider" not in widget_type:
+            widget.bind("<MouseWheel>", _on_mousewheel, add="+")
+        
+        # Recursively bind to all children
+        for child in widget.winfo_children():
+            self._bind_mousewheel_to_children(child)
 
     def build_responsive_ui(self):
         """Build the responsive UI with proper scaling"""
@@ -1383,6 +1401,34 @@ class EventuriGUI(ctk.CTk, GUISections, GUICallbacks):
                     text="Keeps aiming after left click release - helps with tap-fire/strafing",
                     font=("Segoe UI", 10), text_color="#666").pack(pady=(0, 8))
         
+        # --- Right Click (ADS) Aim Activation ---
+        self.right_click_aim_frame = ctk.CTkFrame(settings_frame, fg_color="#2a2a2a", corner_radius=8)
+        self.right_click_aim_frame.grid(row=6, column=0, columnspan=3, sticky="ew", pady=(5, 5))
+        
+        right_click_header = ctk.CTkFrame(self.right_click_aim_frame, fg_color="transparent")
+        right_click_header.pack(fill="x", padx=10, pady=8)
+        
+        ctk.CTkLabel(right_click_header, text="🖱️ Right Click Aim (ADS)", 
+                    font=("Segoe UI", 11, "bold"), text_color="#ff9800").pack(side="left")
+        
+        self.right_click_aim_var = ctk.BooleanVar(value=getattr(config, 'right_click_aim_enabled', True))
+        ctk.CTkSwitch(right_click_header, text="Enable", variable=self.right_click_aim_var,
+                     command=self.on_right_click_aim_toggle, text_color="#fff").pack(side="right")
+        
+        # Silent aim option for right click
+        right_click_options = ctk.CTkFrame(self.right_click_aim_frame, fg_color="transparent")
+        right_click_options.pack(fill="x", padx=10, pady=(0, 5))
+        
+        self.right_click_silent_var = ctk.BooleanVar(value=getattr(config, 'right_click_silent_aim', False))
+        ctk.CTkCheckBox(right_click_options, text="Use Silent Aim (fast flick)", 
+                       variable=self.right_click_silent_var,
+                       command=self.on_right_click_silent_toggle, 
+                       text_color="#ccc", font=("Segoe UI", 11)).pack(side="left")
+        
+        ctk.CTkLabel(self.right_click_aim_frame, 
+                    text="Activates aim when holding right click (ADS/scope)",
+                    font=("Segoe UI", 10), text_color="#666").pack(pady=(0, 8))
+        
         # Update visibility based on current button selection
         self._update_aim_hold_visibility()
 
@@ -1642,8 +1688,8 @@ class EventuriGUI(ctk.CTk, GUISections, GUICallbacks):
             self.recoil_delay_value.configure(text=f"{int(getattr(config, 'recoil_start_delay', 50))}")
             self.recoil_ramp_slider.set(getattr(config, "recoil_ramp_time", 500))
             self.recoil_ramp_value.configure(text=f"{int(getattr(config, 'recoil_ramp_time', 500))}")
-            self.recoil_random_x_slider.set(getattr(config, "recoil_random_x", 0.3))
-            self.recoil_random_x_value.configure(text=f"{getattr(config, 'recoil_random_x', 0.3):.2f}")
+            self.recoil_random_slider.set(getattr(config, "recoil_random_x", 0.3))
+            self.recoil_random_value.configure(text=f"{getattr(config, 'recoil_random_x', 0.3):.1f}")
             # Weapon profile
             current_profile = getattr(config, "recoil_weapon_profile", "Custom")
             self.weapon_profile_var.set(current_profile)
@@ -1691,6 +1737,16 @@ class EventuriGUI(ctk.CTk, GUISections, GUICallbacks):
             self._update_anti_detection_widgets_state()
         except Exception as e:
             print(f"[WARN] Error refreshing anti-detection settings: {e}")
+
+        # --- Refresh Aim Activation Settings ---
+        try:
+            self.aim_momentum_var.set(bool(getattr(config, "aim_momentum_enabled", True)))
+            self.aim_hold_slider.set(getattr(config, "aim_hold_time", 150))
+            self.aim_hold_value.configure(text=f"{int(getattr(config, 'aim_hold_time', 150))}ms")
+            self.right_click_aim_var.set(bool(getattr(config, "right_click_aim_enabled", True)))
+            self.right_click_silent_var.set(bool(getattr(config, "right_click_silent_aim", False)))
+        except Exception as e:
+            print(f"[WARN] Error refreshing aim activation settings: {e}")
 
 
     def on_capture_mode_change(self, value: str):
@@ -1797,6 +1853,13 @@ class EventuriGUI(ctk.CTk, GUISections, GUICallbacks):
         if hasattr(self, 'aim_hold_slider'):
             self.aim_hold_slider.configure(state=state)
 
+    def on_right_click_aim_toggle(self):
+        """Toggle right click (ADS) aim activation on/off"""
+        config.right_click_aim_enabled = self.right_click_aim_var.get()
+
+    def on_right_click_silent_toggle(self):
+        """Toggle silent aim for right click on/off"""
+        config.right_click_silent_aim = self.right_click_silent_var.get()
     def update_aim_hold_time(self, val):
         """Update aim hold time setting"""
         config.aim_hold_time = int(val)

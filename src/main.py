@@ -575,6 +575,11 @@ def detection_and_aim_loop():
         button_held = is_button_pressed(config.selected_mouse_button)
         now = _now_ms()
         
+        # Secondary activation: Right Click hold (button 1) - always active when held
+        right_click_aim_enabled = getattr(config, 'right_click_aim_enabled', True)
+        right_click_held = is_button_pressed(1)  # Right mouse button
+        right_click_silent_aim = getattr(config, 'right_click_silent_aim', False)  # Use silent aim for ADS
+        
         # Check for aim persistence (only for Left Click = button 0)
         aim_active = button_held
         if config.selected_mouse_button == 0:  # Left Click
@@ -583,9 +588,14 @@ def detection_and_aim_loop():
             
             if button_held:
                 _aim_was_active = True
+                # DON'T reset release time - instead EXTEND the persistence window
+                # This way clicking during persistence won't cause a gap
+                if _last_aim_button_release_time > 0:
+                    # Currently in persistence mode, extend the window
+                    _last_aim_button_release_time = now  # Extend from now
             elif _aim_was_active and aim_momentum_enabled:
                 # Button just released or was released recently
-                if not button_held and _last_aim_button_release_time == 0:
+                if _last_aim_button_release_time == 0:
                     # Just released - record the time
                     _last_aim_button_release_time = now
                 
@@ -597,10 +607,10 @@ def detection_and_aim_loop():
                     # Hold time expired, reset
                     _aim_was_active = False
                     _last_aim_button_release_time = 0
-            
-            # Reset release time when button is pressed again
-            if button_held:
-                _last_aim_button_release_time = 0
+        
+        # Add right click as secondary activation (ADS/scope = aim assist)
+        if right_click_aim_enabled and right_click_held:
+            aim_active = True
         
         if all_targets and aim_active:
             # Use smart target selection with locking to prevent oscillation
@@ -627,8 +637,14 @@ def detection_and_aim_loop():
 
             # Apply humanization (anti-detection)
             dx, dy = apply_humanization(dx, dy, raw_distance)
+            
+            # Determine which aim mode to use
+            # If right click silent aim is enabled and right click is held, use silent aim
+            current_mode = config.mode
+            if right_click_silent_aim and right_click_held and right_click_aim_enabled:
+                current_mode = "silent"
            
-            if config.mode == "normal":
+            if current_mode == "normal":
                 # Apply x,y speeds scaling
                 dx *= config.normal_x_speed
                 dy *= config.normal_y_speed
@@ -639,15 +655,15 @@ def detection_and_aim_loop():
                 dx += recoil_x  # Random horizontal compensation
                 
                 makcu.move(dx, dy)
-            elif config.mode == "bezier":
+            elif current_mode == "bezier":
                 # Apply recoil for bezier mode too
                 recoil_x, recoil_y = calculate_recoil_compensation()
                 dy += recoil_y
                 dx += recoil_x
                 makcu.move_bezier(dx, dy, config.bezier_segments, config.bezier_ctrl_x, config.bezier_ctrl_y)
-            elif config.mode == "silent":
+            elif current_mode == "silent":
                 makcu.move_bezier(dx, dy, config.silent_segments, config.silent_ctrl_x, config.silent_ctrl_y)
-            elif config.mode == "smooth":
+            elif current_mode == "smooth":
                 # Apply recoil for smooth mode too
                 recoil_x, recoil_y = calculate_recoil_compensation()
                 dy += recoil_y

@@ -90,6 +90,10 @@ class Config:
         # --- Aim Persistence (for tap-fire/strafing) ---
         self.aim_hold_time = 150          # ms - keep aiming after button released (helps with tap-fire)
         self.aim_momentum_enabled = True  # Enable aim persistence/momentum between clicks
+        
+        # --- Secondary Aim Activation (Right Click) ---
+        self.right_click_aim_enabled = True   # Enable aim when right click (ADS) is held
+        self.right_click_silent_aim = False   # Use silent aim mode when right click is held
 
         # --- Target Lock Settings (prevents crosshair oscillation) ---
         self.target_lock_enabled = True         # Enable/disable target locking

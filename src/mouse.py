@@ -327,11 +327,36 @@ class Mouse:
             makcu.flush()
 
     def move_bezier(self, x: float, y: float, segments: int, ctrl_x: float, ctrl_y: float):
+        """
+        Hardware bezier movement using MAKCU firmware.
+        Format: km.move(dx,dy,segments,cx1,cy1)
+        - segments: number of curve segments (1-512)
+        - cx1,cy1: quadratic bezier control point offset from midpoint
+        """
         if not is_connected:
             return
+        
+        dx, dy = int(x), int(y)
+        segs = max(1, min(512, int(segments)))  # Clamp to valid range
+        cx = int(ctrl_x)
+        cy = int(ctrl_y)
+        
         with makcu_lock:
-            cmd = f"km.move({int(x)},{int(y)},{int(segments)},{int(ctrl_x)},{int(ctrl_y)})\r"
+            # Format: km.move(dx,dy,segments,cx1,cy1)
+            cmd = f"km.move({dx},{dy},{segs},{cx},{cy})\r"
             makcu.write(cmd.encode())
+            makcu.flush()
+    
+    def move_instant(self, x: float, y: float):
+        """
+        Instant move - for silent aim mode.
+        Moves directly to target in one command.
+        """
+        if not is_connected:
+            return
+        dx, dy = int(x), int(y)
+        with makcu_lock:
+            makcu.write(f"km.move({dx},{dy})\r".encode())
             makcu.flush()
 
     def click(self):
