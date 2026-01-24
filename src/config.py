@@ -59,7 +59,8 @@ class Config:
         self.main_pc_height = 1080  # Default height for main PC
 
         # --- Model and Detection ---
-        self.models_dir = "models"
+        # Use absolute path for models directory (relative to this file)
+        self.models_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "models")
         self.model_path = os.path.join(self.models_dir, "Click here to Load a model")
         self.custom_player_label = "Select a Player Class"  
         self.custom_head_label = "Select a Head Class"  
@@ -289,7 +290,26 @@ class Config:
 
     # --- Utility ---
     def list_models(self):
-        return [f for f in os.listdir(self.models_dir)
-                if f.endswith(".engine")]
+        """List all available models (.pt, .onnx, .engine)"""
+        models = []
+        for ext in ["pt", "onnx", "engine"]:
+            models.extend([f for f in os.listdir(self.models_dir) if f.endswith(f".{ext}")])
+        return models
+
+    def to_dict(self):
+        """Convert config to JSON-serializable dictionary for web API"""
+        result = {}
+        for k, v in self.__dict__.items():
+            if not k.startswith('_'):
+                # Handle non-serializable types
+                if isinstance(v, (str, int, float, bool, list, dict, type(None))):
+                    result[k] = v
+        return result
+
+    def from_dict(self, data):
+        """Update config from dictionary (partial update supported)"""
+        for k, v in data.items():
+            if hasattr(self, k) and not k.startswith('_'):
+                setattr(self, k, v)
 
 config = Config()
