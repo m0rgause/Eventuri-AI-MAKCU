@@ -277,6 +277,9 @@ class Config:
         self.ndi_selected_source = None
 
     # -- Profile functions --
+    # Keys that should NOT be saved/loaded (system-computed values)
+    _EXCLUDE_FROM_PROFILE = {'models_dir'}
+    
     def _get_profile_path(self, path="config_profile.json"):
         """Get absolute path for profile file relative to this script"""
         base_dir = os.path.dirname(os.path.abspath(__file__))
@@ -284,7 +287,9 @@ class Config:
     
     def save(self, path="config_profile.json"):
         full_path = self._get_profile_path(path)
-        data = self.__dict__.copy()
+        # Exclude system paths from saved profile
+        data = {k: v for k, v in self.__dict__.items() 
+                if k not in self._EXCLUDE_FROM_PROFILE}
         with open(full_path, "w") as f:
             json.dump(data, f, indent=2)
             
@@ -292,7 +297,11 @@ class Config:
         full_path = self._get_profile_path(path)
         if os.path.exists(full_path):
             with open(full_path, "r") as f:
-                self.__dict__.update(json.load(f))
+                data = json.load(f)
+                # Exclude system paths when loading
+                for k, v in data.items():
+                    if k not in self._EXCLUDE_FROM_PROFILE:
+                        setattr(self, k, v)
                 
     def reset_to_defaults(self):
         self.__init__()
