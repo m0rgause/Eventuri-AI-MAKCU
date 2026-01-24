@@ -294,8 +294,9 @@ function updateAllUI() {
   // Sensitivity
   setSlider("sens-slider", "sens-value", c.in_game_sens, (v) => v.toFixed(2));
 
-  // Capture Mode
-  setSelect("capturer-mode", c.capturer_mode);
+  // Capture Mode - normalize to uppercase to match HTML options
+  const capturerMode = c.capturer_mode ? c.capturer_mode.toUpperCase() : "NDI";
+  setSelect("capturer-mode", capturerMode);
   updateNDIVisibility();
 
   // Main PC Resolution
