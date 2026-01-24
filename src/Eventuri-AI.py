@@ -71,6 +71,16 @@ class EventuriGUI(ctk.CTk, GUISections, GUICallbacks):
         # Target lock state
         self.target_lock_enabled_var = ctk.BooleanVar(value=bool(getattr(config, "target_lock_enabled", True)))
 
+        # Anti-detection state
+        self.anti_detection_enabled_var = ctk.BooleanVar(value=bool(getattr(config, "anti_detection_enabled", False)))
+        self.aim_start_delay_min_var = ctk.DoubleVar(value=float(getattr(config, "aim_start_delay_min", 0.0)))
+        self.aim_start_delay_max_var = ctk.DoubleVar(value=float(getattr(config, "aim_start_delay_max", 0.0)))
+        self.aim_jitter_amount_var = ctk.DoubleVar(value=float(getattr(config, "aim_jitter_amount", 0.0)))
+        self.aim_overshoot_chance_var = ctk.DoubleVar(value=float(getattr(config, "aim_overshoot_chance", 0.0)))
+        self.aim_overshoot_amount_var = ctk.DoubleVar(value=float(getattr(config, "aim_overshoot_amount", 0.0)))
+        self.aim_acceleration_curve_var = ctk.BooleanVar(value=bool(getattr(config, "aim_acceleration_curve", False)))
+        self.aim_speed_variation_var = ctk.DoubleVar(value=float(getattr(config, "aim_speed_variation", 0.0)))
+        self.recoil_random_y_var = ctk.DoubleVar(value=float(getattr(config, "recoil_random_y", 0.0)))
 
         # Build UI and initialize
         self.build_responsive_ui()
@@ -267,6 +277,9 @@ class EventuriGUI(ctk.CTk, GUISections, GUICallbacks):
         
         # Target Lock section
         self.build_target_lock_settings(self.right_column, row); row += 1
+        
+        # Anti-Detection section
+        self.build_anti_detection_settings(self.right_column, row); row += 1
         
         # Note: Profile Controls and Aimbot Controls moved to header
 
@@ -1004,6 +1017,183 @@ class EventuriGUI(ctk.CTk, GUISections, GUICallbacks):
         config.target_lock_switch_ratio = round(float(val), 2)
         self.lock_switch_value.configure(text=f"{config.target_lock_switch_ratio:.0%}")
 
+    # ======================== ANTI-DETECTION SETTINGS ========================
+    def build_anti_detection_settings(self, parent, row):
+        """Anti-detection humanization settings to avoid detection"""
+        frame = ctk.CTkFrame(parent, fg_color="#1a1a1a")
+        frame.grid(row=row, column=0, sticky="ew", pady=(0, 10))
+        frame.grid_columnconfigure(0, weight=1)
+        frame.grid_columnconfigure(1, weight=1)
+
+        ctk.CTkLabel(frame, text="🛡️ Anti-Detection", font=("Segoe UI", 16, "bold"),
+                    text_color="#ff9800").grid(row=0, column=0, columnspan=2,
+                                                pady=(15, 10), padx=15, sticky="w")
+
+        # --- Enable toggle
+        toggles = ctk.CTkFrame(frame, fg_color="transparent")
+        toggles.grid(row=1, column=0, columnspan=2, sticky="ew", padx=15, pady=(0, 10))
+
+        ctk.CTkSwitch(toggles, text="Enable Anti-Detection (humanize aim)", text_color="#fff",
+                    variable=self.anti_detection_enabled_var,
+                    command=self.on_anti_detection_enabled_toggle).pack(side="left", padx=(0, 15))
+
+        # --- Sliders frame
+        sliders_frame = ctk.CTkFrame(frame, fg_color="#2a2a2a", corner_radius=10)
+        sliders_frame.grid(row=2, column=0, columnspan=2, sticky="ew", padx=15, pady=(5, 15))
+        sliders_frame.grid_columnconfigure(1, weight=1)
+
+        slider_row = 0
+
+        # Start Delay Min slider
+        ctk.CTkLabel(sliders_frame, text="Start Delay Min (ms)", font=("Segoe UI", 12, "bold"),
+                    text_color="#fff").grid(row=slider_row, column=0, padx=(15, 10), pady=(10, 5), sticky="w")
+        self.aim_start_delay_min_slider = ctk.CTkSlider(sliders_frame, from_=0, to=100, number_of_steps=20,
+                                                         command=self.update_aim_start_delay_min)
+        self.aim_start_delay_min_slider.grid(row=slider_row, column=1, sticky="ew", padx=(0, 10), pady=(10, 5))
+        self.aim_start_delay_min_slider.set(getattr(config, "aim_start_delay_min", 0))
+        self.aim_start_delay_min_value = ctk.CTkLabel(sliders_frame, text=f"{int(getattr(config, 'aim_start_delay_min', 0))}",
+                                                       font=("Segoe UI", 12, "bold"), text_color=NEON, width=40)
+        self.aim_start_delay_min_value.grid(row=slider_row, column=2, padx=(0, 15), pady=(10, 5))
+        slider_row += 1
+
+        # Start Delay Max slider
+        ctk.CTkLabel(sliders_frame, text="Start Delay Max (ms)", font=("Segoe UI", 12, "bold"),
+                    text_color="#fff").grid(row=slider_row, column=0, padx=(15, 10), pady=(5, 5), sticky="w")
+        self.aim_start_delay_max_slider = ctk.CTkSlider(sliders_frame, from_=0, to=150, number_of_steps=30,
+                                                         command=self.update_aim_start_delay_max)
+        self.aim_start_delay_max_slider.grid(row=slider_row, column=1, sticky="ew", padx=(0, 10), pady=(5, 5))
+        self.aim_start_delay_max_slider.set(getattr(config, "aim_start_delay_max", 0))
+        self.aim_start_delay_max_value = ctk.CTkLabel(sliders_frame, text=f"{int(getattr(config, 'aim_start_delay_max', 0))}",
+                                                       font=("Segoe UI", 12, "bold"), text_color=NEON, width=40)
+        self.aim_start_delay_max_value.grid(row=slider_row, column=2, padx=(0, 15), pady=(5, 5))
+        slider_row += 1
+
+        # Jitter Amount slider
+        ctk.CTkLabel(sliders_frame, text="Aim Jitter (px)", font=("Segoe UI", 12, "bold"),
+                    text_color="#fff").grid(row=slider_row, column=0, padx=(15, 10), pady=(5, 5), sticky="w")
+        self.aim_jitter_slider = ctk.CTkSlider(sliders_frame, from_=0, to=5, number_of_steps=10,
+                                                command=self.update_aim_jitter)
+        self.aim_jitter_slider.grid(row=slider_row, column=1, sticky="ew", padx=(0, 10), pady=(5, 5))
+        self.aim_jitter_slider.set(getattr(config, "aim_jitter_amount", 0))
+        self.aim_jitter_value = ctk.CTkLabel(sliders_frame, text=f"{getattr(config, 'aim_jitter_amount', 0):.1f}",
+                                              font=("Segoe UI", 12, "bold"), text_color=NEON, width=40)
+        self.aim_jitter_value.grid(row=slider_row, column=2, padx=(0, 15), pady=(5, 5))
+        slider_row += 1
+
+        # Overshoot Chance slider
+        ctk.CTkLabel(sliders_frame, text="Overshoot Chance (%)", font=("Segoe UI", 12, "bold"),
+                    text_color="#fff").grid(row=slider_row, column=0, padx=(15, 10), pady=(5, 5), sticky="w")
+        self.aim_overshoot_chance_slider = ctk.CTkSlider(sliders_frame, from_=0, to=50, number_of_steps=10,
+                                                          command=self.update_aim_overshoot_chance)
+        self.aim_overshoot_chance_slider.grid(row=slider_row, column=1, sticky="ew", padx=(0, 10), pady=(5, 5))
+        self.aim_overshoot_chance_slider.set(getattr(config, "aim_overshoot_chance", 0) * 100)
+        self.aim_overshoot_chance_value = ctk.CTkLabel(sliders_frame, text=f"{int(getattr(config, 'aim_overshoot_chance', 0)*100)}",
+                                                        font=("Segoe UI", 12, "bold"), text_color=NEON, width=40)
+        self.aim_overshoot_chance_value.grid(row=slider_row, column=2, padx=(0, 15), pady=(5, 5))
+        slider_row += 1
+
+        # Overshoot Amount slider
+        ctk.CTkLabel(sliders_frame, text="Overshoot Amount (%)", font=("Segoe UI", 12, "bold"),
+                    text_color="#fff").grid(row=slider_row, column=0, padx=(15, 10), pady=(5, 5), sticky="w")
+        self.aim_overshoot_amount_slider = ctk.CTkSlider(sliders_frame, from_=0, to=30, number_of_steps=6,
+                                                          command=self.update_aim_overshoot_amount)
+        self.aim_overshoot_amount_slider.grid(row=slider_row, column=1, sticky="ew", padx=(0, 10), pady=(5, 5))
+        self.aim_overshoot_amount_slider.set(getattr(config, "aim_overshoot_amount", 0) * 100)
+        self.aim_overshoot_amount_value = ctk.CTkLabel(sliders_frame, text=f"{int(getattr(config, 'aim_overshoot_amount', 0)*100)}",
+                                                        font=("Segoe UI", 12, "bold"), text_color=NEON, width=40)
+        self.aim_overshoot_amount_value.grid(row=slider_row, column=2, padx=(0, 15), pady=(5, 5))
+        slider_row += 1
+
+        # Speed Variation slider
+        ctk.CTkLabel(sliders_frame, text="Speed Variation (%)", font=("Segoe UI", 12, "bold"),
+                    text_color="#fff").grid(row=slider_row, column=0, padx=(15, 10), pady=(5, 5), sticky="w")
+        self.aim_speed_variation_slider = ctk.CTkSlider(sliders_frame, from_=0, to=50, number_of_steps=10,
+                                                         command=self.update_aim_speed_variation)
+        self.aim_speed_variation_slider.grid(row=slider_row, column=1, sticky="ew", padx=(0, 10), pady=(5, 5))
+        self.aim_speed_variation_slider.set(getattr(config, "aim_speed_variation", 0) * 100)
+        self.aim_speed_variation_value = ctk.CTkLabel(sliders_frame, text=f"{int(getattr(config, 'aim_speed_variation', 0)*100)}",
+                                                       font=("Segoe UI", 12, "bold"), text_color=NEON, width=40)
+        self.aim_speed_variation_value.grid(row=slider_row, column=2, padx=(0, 15), pady=(5, 5))
+        slider_row += 1
+
+        # Recoil Random Y slider
+        ctk.CTkLabel(sliders_frame, text="Recoil Y Random (px)", font=("Segoe UI", 12, "bold"),
+                    text_color="#fff").grid(row=slider_row, column=0, padx=(15, 10), pady=(5, 5), sticky="w")
+        self.recoil_random_y_slider = ctk.CTkSlider(sliders_frame, from_=0, to=5, number_of_steps=10,
+                                                     command=self.update_recoil_random_y)
+        self.recoil_random_y_slider.grid(row=slider_row, column=1, sticky="ew", padx=(0, 10), pady=(5, 5))
+        self.recoil_random_y_slider.set(getattr(config, "recoil_random_y", 0))
+        self.recoil_random_y_value = ctk.CTkLabel(sliders_frame, text=f"{getattr(config, 'recoil_random_y', 0):.1f}",
+                                                   font=("Segoe UI", 12, "bold"), text_color=NEON, width=40)
+        self.recoil_random_y_value.grid(row=slider_row, column=2, padx=(0, 15), pady=(5, 5))
+        slider_row += 1
+
+        # Acceleration Curve toggle
+        accel_frame = ctk.CTkFrame(sliders_frame, fg_color="transparent")
+        accel_frame.grid(row=slider_row, column=0, columnspan=3, sticky="ew", padx=15, pady=(5, 5))
+        ctk.CTkSwitch(accel_frame, text="Enable Acceleration Curve (ease-in movement)", text_color="#fff",
+                    variable=self.aim_acceleration_curve_var,
+                    command=self.on_aim_acceleration_toggle).pack(side="left", padx=(0, 15))
+        slider_row += 1
+
+        # Help text
+        help_text = "Start Delay: Wait before aiming | Jitter: Random micro-movement\nOvershoot: Go past target then correct | Speed Var: Random speed changes"
+        ctk.CTkLabel(sliders_frame, text=help_text, font=("Segoe UI", 10),
+                    text_color="#888", justify="left").grid(row=slider_row, column=0, columnspan=3, 
+                                                             padx=15, pady=(5, 10), sticky="w")
+
+        # Store reference to sliders frame for enabling/disabling
+        self.anti_detection_sliders_frame = sliders_frame
+        self._update_anti_detection_widgets_state()
+
+    def _update_anti_detection_widgets_state(self):
+        """Enable/disable anti-detection sliders based on enabled state"""
+        enabled = self.anti_detection_enabled_var.get()
+        state = "normal" if enabled else "disabled"
+        
+        for slider in [self.aim_start_delay_min_slider, self.aim_start_delay_max_slider,
+                       self.aim_jitter_slider, self.aim_overshoot_chance_slider,
+                       self.aim_overshoot_amount_slider, self.aim_speed_variation_slider,
+                       self.recoil_random_y_slider]:
+            slider.configure(state=state)
+
+    def on_anti_detection_enabled_toggle(self):
+        """Toggle anti-detection on/off"""
+        config.anti_detection_enabled = self.anti_detection_enabled_var.get()
+        self._update_anti_detection_widgets_state()
+
+    def on_aim_acceleration_toggle(self):
+        """Toggle acceleration curve on/off"""
+        config.aim_acceleration_curve = self.aim_acceleration_curve_var.get()
+
+    def update_aim_start_delay_min(self, val):
+        config.aim_start_delay_min = float(val)  # Store in ms
+        self.aim_start_delay_min_value.configure(text=f"{int(val)}")
+
+    def update_aim_start_delay_max(self, val):
+        config.aim_start_delay_max = float(val)  # Store in ms
+        self.aim_start_delay_max_value.configure(text=f"{int(val)}")
+
+    def update_aim_jitter(self, val):
+        config.aim_jitter_amount = round(float(val), 1)
+        self.aim_jitter_value.configure(text=f"{config.aim_jitter_amount:.1f}")
+
+    def update_aim_overshoot_chance(self, val):
+        config.aim_overshoot_chance = float(val) / 100.0
+        self.aim_overshoot_chance_value.configure(text=f"{int(val)}")
+
+    def update_aim_overshoot_amount(self, val):
+        config.aim_overshoot_amount = float(val) / 100.0
+        self.aim_overshoot_amount_value.configure(text=f"{int(val)}")
+
+    def update_aim_speed_variation(self, val):
+        config.aim_speed_variation = float(val) / 100.0
+        self.aim_speed_variation_value.configure(text=f"{int(val)}")
+
+    def update_recoil_random_y(self, val):
+        config.recoil_random_y = round(float(val), 1)
+        self.recoil_random_y_value.configure(text=f"{config.recoil_random_y:.1f}")
+
     def build_detection_settings(self, parent, row):
         """Enhanced detection settings with better layout"""
         frame = ctk.CTkFrame(parent, fg_color="#1a1a1a")
@@ -1440,6 +1630,67 @@ class EventuriGUI(ctk.CTk, GUISections, GUICallbacks):
             self.main_res_h_entry.delete(0, "end"); self.main_res_h_entry.insert(0, str(config.main_pc_height))
         except Exception:
             pass
+
+        # --- Refresh Recoil Control Settings ---
+        try:
+            self.recoil_enabled_var.set(bool(getattr(config, "recoil_enabled", False)))
+            self.recoil_strength_slider.set(getattr(config, "recoil_strength", 1.0))
+            self.recoil_strength_value.configure(text=f"{getattr(config, 'recoil_strength', 1.0):.1f}")
+            self.recoil_max_slider.set(getattr(config, "recoil_max_strength", 5.0))
+            self.recoil_max_value.configure(text=f"{getattr(config, 'recoil_max_strength', 5.0):.1f}")
+            self.recoil_delay_slider.set(getattr(config, "recoil_start_delay", 50))
+            self.recoil_delay_value.configure(text=f"{int(getattr(config, 'recoil_start_delay', 50))}")
+            self.recoil_ramp_slider.set(getattr(config, "recoil_ramp_time", 500))
+            self.recoil_ramp_value.configure(text=f"{int(getattr(config, 'recoil_ramp_time', 500))}")
+            self.recoil_random_x_slider.set(getattr(config, "recoil_random_x", 0.3))
+            self.recoil_random_x_value.configure(text=f"{getattr(config, 'recoil_random_x', 0.3):.2f}")
+            # Weapon profile
+            current_profile = getattr(config, "recoil_weapon_profile", "Custom")
+            self.weapon_profile_var.set(current_profile)
+            self.weapon_profile_menu.set(current_profile)
+            # Recovery settings
+            self.recovery_enabled_var.set(bool(getattr(config, "recoil_recovery_enabled", False)))
+            self.recovery_delay_slider.set(getattr(config, "recoil_recovery_delay", 50))
+            self.recovery_delay_value.configure(text=f"{int(getattr(config, 'recoil_recovery_delay', 50))}")
+            self.recovery_speed_slider.set(getattr(config, "recoil_recovery_speed", 2.0))
+            self.recovery_speed_value.configure(text=f"{getattr(config, 'recoil_recovery_speed', 2.0):.1f}")
+            self._update_recoil_widgets_state()
+            self._update_recovery_widgets_state()
+        except Exception as e:
+            print(f"[WARN] Error refreshing recoil settings: {e}")
+
+        # --- Refresh Target Lock Settings ---
+        try:
+            self.target_lock_enabled_var.set(bool(getattr(config, "target_lock_enabled", True)))
+            self.lock_threshold_slider.set(getattr(config, "target_lock_threshold", 50))
+            self.lock_threshold_value.configure(text=f"{int(getattr(config, 'target_lock_threshold', 50))}")
+            self.lock_switch_slider.set(getattr(config, "target_lock_switch_ratio", 0.7))
+            self.lock_switch_value.configure(text=f"{getattr(config, 'target_lock_switch_ratio', 0.7):.0%}")
+            self._update_target_lock_widgets_state()
+        except Exception as e:
+            print(f"[WARN] Error refreshing target lock settings: {e}")
+
+        # --- Refresh Anti-Detection Settings ---
+        try:
+            self.anti_detection_enabled_var.set(bool(getattr(config, "anti_detection_enabled", False)))
+            self.aim_start_delay_min_slider.set(getattr(config, "aim_start_delay_min", 0))
+            self.aim_start_delay_min_value.configure(text=f"{int(getattr(config, 'aim_start_delay_min', 0))}")
+            self.aim_start_delay_max_slider.set(getattr(config, "aim_start_delay_max", 0))
+            self.aim_start_delay_max_value.configure(text=f"{int(getattr(config, 'aim_start_delay_max', 0))}")
+            self.aim_jitter_slider.set(getattr(config, "aim_jitter_amount", 0))
+            self.aim_jitter_value.configure(text=f"{getattr(config, 'aim_jitter_amount', 0):.1f}")
+            self.aim_overshoot_chance_slider.set(getattr(config, "aim_overshoot_chance", 0) * 100)
+            self.aim_overshoot_chance_value.configure(text=f"{int(getattr(config, 'aim_overshoot_chance', 0)*100)}")
+            self.aim_overshoot_amount_slider.set(getattr(config, "aim_overshoot_amount", 0) * 100)
+            self.aim_overshoot_amount_value.configure(text=f"{int(getattr(config, 'aim_overshoot_amount', 0)*100)}")
+            self.aim_speed_variation_slider.set(getattr(config, "aim_speed_variation", 0) * 100)
+            self.aim_speed_variation_value.configure(text=f"{int(getattr(config, 'aim_speed_variation', 0)*100)}")
+            self.recoil_random_y_slider.set(getattr(config, "recoil_random_y", 0))
+            self.recoil_random_y_value.configure(text=f"{getattr(config, 'recoil_random_y', 0):.1f}")
+            self.aim_acceleration_curve_var.set(bool(getattr(config, "aim_acceleration_curve", False)))
+            self._update_anti_detection_widgets_state()
+        except Exception as e:
+            print(f"[WARN] Error refreshing anti-detection settings: {e}")
 
 
     def on_capture_mode_change(self, value: str):

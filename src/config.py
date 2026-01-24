@@ -77,6 +77,16 @@ class Config:
         self.in_game_sens = 1.3 # Default smoothing
         self.button_mask = False # Default to no button masking
         
+        # --- Anti-Detection / Humanization Settings ---
+        self.anti_detection_enabled = True       # Master toggle for humanization
+        self.aim_start_delay_min = 5             # ms - minimum random delay before aim starts
+        self.aim_start_delay_max = 25            # ms - maximum random delay before aim starts
+        self.aim_jitter_amount = 0.3             # pixels - micro-jitter during movement
+        self.aim_overshoot_chance = 0.15         # 15% chance to overshoot and correct
+        self.aim_overshoot_amount = 0.1          # 10% overshoot multiplier
+        self.aim_acceleration_curve = True       # Enable acceleration/deceleration
+        self.aim_speed_variation = 0.15          # ±15% random speed variation per frame
+        
         # --- Aim Persistence (for tap-fire/strafing) ---
         self.aim_hold_time = 150          # ms - keep aiming after button released (helps with tap-fire)
         self.aim_momentum_enabled = True  # Enable aim persistence/momentum between clicks
@@ -93,6 +103,7 @@ class Config:
         self.recoil_max_strength = 5.0      # Maximum recoil pull (pixels per frame)
         self.recoil_ramp_time = 500         # ms to reach max recoil (simulates spray pattern)
         self.recoil_random_x = 0.3          # Random horizontal compensation (for spray patterns)
+        self.recoil_random_y = 0.2          # Random vertical variation (anti-detection)
         self.recoil_weapon_profile = "Custom"  # Current weapon profile name
         
         # --- Recoil Recovery Settings (for semi-auto weapons) ---
@@ -116,7 +127,7 @@ class Config:
             },
             "Vandal": {
                 "strength": 2.5,
-                "max_strength": 13.0,
+                "max_strength": 15.0,
                 "start_delay": 40,
                 "ramp_time": 450,
                 "random_x": 0.4,

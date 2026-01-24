@@ -258,6 +258,11 @@ def calculate_recoil_compensation():
     # Recoil Y is positive (pull down = mouse moves down in screen coordinates)
     recoil_y = current_strength
     
+    # Apply random Y variation for anti-detection
+    random_y = getattr(config, 'recoil_random_y', 0.2)
+    if random_y > 0:
+        recoil_y *= (1.0 + random.uniform(-random_y, random_y))
+    
     # Track accumulated recoil for recovery
     _accumulated_recoil_y += recoil_y
     
@@ -285,6 +290,96 @@ def reset_recoil_state():
     _accumulated_recoil_y = 0.0
     _shot_end_time = 0.0
     _is_recovering = False
+
+# --- Anti-Detection / Humanization State ---
+_aim_start_time = 0.0
+_aim_delay_applied = False
+_last_aim_distance = 0.0
+_overshoot_active = False
+_overshoot_correction_frame = 0
+
+def apply_humanization(dx, dy, distance_to_target):
+    """
+    Apply humanization to mouse movement for anti-detection.
+    Returns modified (dx, dy) with human-like imperfections.
+    """
+    global _aim_start_time, _aim_delay_applied, _last_aim_distance, _overshoot_active, _overshoot_correction_frame
+    
+    if not getattr(config, 'anti_detection_enabled', True):
+        return dx, dy
+    
+    now = _now_ms()
+    
+    # --- 1. Random Start Delay (first frame only) ---
+    if not _aim_delay_applied:
+        delay_min = getattr(config, 'aim_start_delay_min', 5)
+        delay_max = getattr(config, 'aim_start_delay_max', 25)
+        _aim_start_time = now + random.uniform(delay_min, delay_max)
+        _aim_delay_applied = True
+    
+    if now < _aim_start_time:
+        return 0.0, 0.0  # Wait before starting
+    
+    # --- 2. Speed Variation (±15% per frame) ---
+    speed_var = getattr(config, 'aim_speed_variation', 0.15)
+    if speed_var > 0:
+        speed_mult = 1.0 + random.uniform(-speed_var, speed_var)
+        dx *= speed_mult
+        dy *= speed_mult
+    
+    # --- 3. Acceleration Curve (slow start, slow end) ---
+    if getattr(config, 'aim_acceleration_curve', True):
+        # Slow down when close to target (natural deceleration)
+        if distance_to_target < 50:
+            decel_factor = 0.5 + (distance_to_target / 100.0)  # 0.5 to 1.0
+            dx *= decel_factor
+            dy *= decel_factor
+        # Slow start when far (acceleration)
+        elif distance_to_target > 150:
+            if _last_aim_distance == 0 or _last_aim_distance > distance_to_target:
+                accel_factor = 0.7 + random.uniform(0, 0.3)
+                dx *= accel_factor
+                dy *= accel_factor
+    
+    _last_aim_distance = distance_to_target
+    
+    # --- 4. Micro-Overshoot with Correction ---
+    overshoot_chance = getattr(config, 'aim_overshoot_chance', 0.15)
+    overshoot_amount = getattr(config, 'aim_overshoot_amount', 0.1)
+    
+    if not _overshoot_active and distance_to_target < 30 and random.random() < overshoot_chance:
+        # Trigger overshoot
+        _overshoot_active = True
+        _overshoot_correction_frame = 3  # Correct over 3 frames
+        # Overshoot by 10%
+        dx *= (1.0 + overshoot_amount)
+        dy *= (1.0 + overshoot_amount)
+    elif _overshoot_active and _overshoot_correction_frame > 0:
+        # Correct the overshoot
+        _overshoot_correction_frame -= 1
+        # Move back slightly
+        correction = overshoot_amount / 3
+        dx *= (1.0 - correction)
+        dy *= (1.0 - correction)
+        if _overshoot_correction_frame == 0:
+            _overshoot_active = False
+    
+    # --- 5. Micro-Jitter (tiny random movement) ---
+    jitter = getattr(config, 'aim_jitter_amount', 0.3)
+    if jitter > 0:
+        dx += random.uniform(-jitter, jitter)
+        dy += random.uniform(-jitter, jitter)
+    
+    return dx, dy
+
+def reset_humanization_state():
+    """Reset humanization state when aim button released"""
+    global _aim_start_time, _aim_delay_applied, _last_aim_distance, _overshoot_active, _overshoot_correction_frame
+    _aim_start_time = 0.0
+    _aim_delay_applied = False
+    _last_aim_distance = 0.0
+    _overshoot_active = False
+    _overshoot_correction_frame = 0
 
 def capture_loop():
     """PRODUCER: This loop runs on a dedicated CPU thread."""
@@ -446,7 +541,8 @@ def detection_and_aim_loop():
                             'center_y': center_y,
                             'type': target_type,
                             'class': class_name,
-                            'conf': conf
+                            'conf': conf,
+                            'bbox': (x1, y1, x2, y2)  # Store bounding box for trigger
                         })
 
                         
@@ -518,6 +614,9 @@ def detection_and_aim_loop():
 
             dx = target_screen_x - crosshair_x
             dy = target_screen_y - crosshair_y
+            
+            # Calculate raw distance for humanization
+            raw_distance = math.hypot(dx, dy)
 
             # Apply im-game-sensitivity scaling
             sens = config.in_game_sens
@@ -526,7 +625,8 @@ def detection_and_aim_loop():
             dx *= distance
             dy *= distance
 
-
+            # Apply humanization (anti-detection)
+            dx, dy = apply_humanization(dx, dy, raw_distance)
            
             if config.mode == "normal":
                 # Apply x,y speeds scaling
@@ -548,6 +648,11 @@ def detection_and_aim_loop():
             elif config.mode == "silent":
                 makcu.move_bezier(dx, dy, config.silent_segments, config.silent_ctrl_x, config.silent_ctrl_y)
             elif config.mode == "smooth":
+                # Apply recoil for smooth mode too
+                recoil_x, recoil_y = calculate_recoil_compensation()
+                dy += recoil_y
+                dx += recoil_x
+                
                 # Use smooth aiming with WindMouse algorithm
                 
                 path = smooth_aimer.calculate_smooth_path(dx, dy, config)
@@ -664,6 +769,8 @@ def detection_and_aim_loop():
             reset_target_lock()
             # Reset recoil state when not aiming
             reset_recoil_state()
+            # Reset humanization state when not aiming
+            reset_humanization_state()
         try:
             if getattr(config, "trigger_enabled", False):
                 trigger_active = bool(getattr(config, "trigger_always_on", False))
@@ -679,14 +786,36 @@ def detection_and_aim_loop():
                     delay_ms = int(getattr(config, "trigger_delay_ms", 30) * random.uniform(0.8, 1.2))
                     cooldown_ms = int(getattr(config, "trigger_cooldown_ms", 120) * random.uniform(0.8, 1.2))
 
-                    # candidates: within radius and above confidence
+                    # Calculate crosshair position in frame coordinates
+                    if config.capturer_mode.lower() == "mss":
+                        frame_crosshair_x = config.region_size / 2
+                        frame_crosshair_y = config.region_size / 2
+                    else:
+                        frame_crosshair_x = config.ndi_width / 2
+                        frame_crosshair_y = config.ndi_height / 2
+
+                    # Check if crosshair is inside any target's bounding box (with radius tolerance)
+                    def is_crosshair_in_bbox(target, cx, cy, radius):
+                        """Check if crosshair is inside target bbox with radius tolerance"""
+                        if 'bbox' not in target:
+                            return False
+                        x1, y1, x2, y2 = target['bbox']
+                        # Expand bbox by radius for tolerance
+                        return (x1 - radius <= cx <= x2 + radius and 
+                                y1 - radius <= cy <= y2 + radius)
+
+                    # candidates: crosshair inside bbox and above confidence
                     candidates = [t for t in all_targets
-                                if (t['conf'] >= min_conf and t['dist'] <= radius_px)]
+                                if (t['conf'] >= min_conf and 
+                                    is_crosshair_in_bbox(t, frame_crosshair_x, frame_crosshair_y, radius_px))]
 
                     now = _now_ms()
                     global _in_zone_since_ms, _last_trigger_time_ms
 
-                    if candidates:
+                    # Check if left mouse button is currently held (prevents burst when manually shooting)
+                    left_mouse_held = is_button_pressed(0)  # 0 = left mouse button
+
+                    if candidates and not left_mouse_held:
                         
                         if _in_zone_since_ms == 0.0:
                             _in_zone_since_ms = now
