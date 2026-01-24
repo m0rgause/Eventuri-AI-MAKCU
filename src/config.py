@@ -277,14 +277,23 @@ class Config:
         self.ndi_selected_source = None
 
     # -- Profile functions --
+    def _get_profile_path(self, path="config_profile.json"):
+        """Get absolute path for profile file relative to this script"""
+        base_dir = os.path.dirname(os.path.abspath(__file__))
+        return os.path.join(base_dir, path)
+    
     def save(self, path="config_profile.json"):
+        full_path = self._get_profile_path(path)
         data = self.__dict__.copy()
-        with open(path, "w") as f:
+        with open(full_path, "w") as f:
             json.dump(data, f, indent=2)
+            
     def load(self, path="config_profile.json"):
-        if os.path.exists(path):
-            with open(path, "r") as f:
+        full_path = self._get_profile_path(path)
+        if os.path.exists(full_path):
+            with open(full_path, "r") as f:
                 self.__dict__.update(json.load(f))
+                
     def reset_to_defaults(self):
         self.__init__()
 
