@@ -234,8 +234,20 @@ async def api_stop_aimbot():
 @app.post("/api/device/connect")
 async def api_connect_device():
     """Connect to MAKCU device"""
+    import mouse  # Import module to access current state
     try:
         success = connect_to_makcu()
+        
+        # Sync config with actual connection state from mouse module
+        # Access mouse.is_connected AFTER connect_to_makcu() runs
+        config.makcu_connected = mouse.is_connected
+        if success and mouse.makcu is not None:
+            # Get device info for status message
+            port_name = mouse.makcu.port if hasattr(mouse.makcu, 'port') else "Unknown"
+            config.makcu_status_msg = f"Connected @ {port_name}"
+        elif not success:
+            config.makcu_status_msg = "Connection failed"
+        
         # Broadcast status update immediately to all clients
         await manager.broadcast({
             "type": "status",
