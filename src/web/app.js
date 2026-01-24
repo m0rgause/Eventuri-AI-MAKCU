@@ -199,12 +199,22 @@ async function saveProfile() {
 
 async function loadProfile() {
   const result = await apiCall("/api/profile/load", "POST");
+  if (result.config) {
+    // Immediately update UI with loaded config
+    state.config = result.config;
+    updateAllUI();
+  }
   showToast("Profile loaded", "success");
   return result;
 }
 
 async function resetProfile() {
   const result = await apiCall("/api/profile/reset", "POST");
+  if (result.config) {
+    // Immediately update UI with reset config
+    state.config = result.config;
+    updateAllUI();
+  }
   showToast("Profile reset to defaults", "warning");
   return result;
 }
