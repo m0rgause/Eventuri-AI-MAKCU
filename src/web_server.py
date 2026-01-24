@@ -338,12 +338,28 @@ async def load_profile():
     """Load saved profile"""
     try:
         config.load()
+        
+        # Auto-load the model from profile if path exists
+        model_loaded = False
+        if hasattr(config, 'model_path') and config.model_path:
+            import os
+            if os.path.exists(config.model_path):
+                try:
+                    reload_model(config.model_path)
+                    model_loaded = True
+                except Exception as model_err:
+                    print(f"[Profile] Failed to load model: {model_err}")
+        
         # Broadcast full config after load
         await manager.broadcast({
             "type": "config_full",
             "data": config.to_dict()
         })
-        return {"success": True, "message": "Profile loaded", "config": config.to_dict()}
+        return {
+            "success": True, 
+            "message": "Profile loaded" + (" (model loaded)" if model_loaded else ""),
+            "config": config.to_dict()
+        }
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
