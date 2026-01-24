@@ -236,6 +236,17 @@ async def api_connect_device():
     """Connect to MAKCU device"""
     try:
         success = connect_to_makcu()
+        # Broadcast status update immediately to all clients
+        await manager.broadcast({
+            "type": "status",
+            "data": {
+                "fps": round(main.fps, 1),
+                "aimbot_running": is_aimbot_running(),
+                "aimbot_status": config.aimbot_status_msg,
+                "device_connected": config.makcu_connected,
+                "device_status": config.makcu_status_msg,
+            }
+        })
         return {
             "success": success,
             "connected": config.makcu_connected,

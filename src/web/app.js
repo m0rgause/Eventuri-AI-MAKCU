@@ -155,9 +155,16 @@ async function stopAimbot() {
 async function connectDevice() {
   const result = await apiCall("/api/device/connect", "POST");
   if (result.success) {
-    showToast("Device connected", "success");
+    showToast("Device connected: " + result.status, "success");
+    // Immediately update UI with new status
+    updateStatus({
+      fps: 0,
+      aimbot_running: state.aimbotRunning,
+      device_connected: result.connected,
+      device_status: result.status,
+    });
   } else {
-    showToast("Failed to connect device", "error");
+    showToast("Failed to connect device: " + result.status, "error");
   }
   return result;
 }
