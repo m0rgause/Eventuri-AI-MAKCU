@@ -398,6 +398,22 @@ function updateAllUI() {
 
   // Update mode-specific settings
   updateModeSettings(c.mode);
+
+  // Update model dropdown selection
+  if (c.model_path) {
+    const modelSelect = document.getElementById("model-select");
+    if (modelSelect) {
+      // Extract just the filename from the full path
+      const modelName = c.model_path.split(/[/\\]/).pop();
+      // Find and select the matching option
+      for (let option of modelSelect.options) {
+        if (option.value === modelName) {
+          modelSelect.value = modelName;
+          break;
+        }
+      }
+    }
+  }
 }
 
 function updateUIForConfig(key, value) {

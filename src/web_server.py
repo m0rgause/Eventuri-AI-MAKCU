@@ -343,12 +343,22 @@ async def load_profile():
         model_loaded = False
         if hasattr(config, 'model_path') and config.model_path:
             import os
-            if os.path.exists(config.model_path):
+            # Handle both relative and absolute paths
+            # Extract just the model filename and join with current models_dir
+            model_filename = os.path.basename(config.model_path)
+            absolute_model_path = os.path.join(config.models_dir, model_filename)
+            
+            if os.path.exists(absolute_model_path):
                 try:
-                    reload_model(config.model_path)
+                    # Update config with absolute path
+                    config.model_path = absolute_model_path
+                    reload_model(absolute_model_path)
                     model_loaded = True
+                    print(f"[Profile] Model loaded: {model_filename}")
                 except Exception as model_err:
                     print(f"[Profile] Failed to load model: {model_err}")
+            else:
+                print(f"[Profile] Model not found: {absolute_model_path}")
         
         # Broadcast full config after load
         await manager.broadcast({
