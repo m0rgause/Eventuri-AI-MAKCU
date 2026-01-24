@@ -204,6 +204,15 @@ async function loadProfile() {
     state.config = result.config;
     updateAllUI();
   }
+  // Update class dropdowns if model was loaded
+  if (result.model_classes && result.model_classes.length > 0) {
+    updateClassDropdowns(result.model_classes);
+    // Set selected values from config
+    if (result.config) {
+      setSelect("player-class-select", result.config.custom_player_label);
+      setSelect("head-class-select", result.config.custom_head_label);
+    }
+  }
   showToast("Profile loaded", "success");
   return result;
 }

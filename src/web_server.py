@@ -341,6 +341,7 @@ async def load_profile():
         
         # Auto-load the model from profile if path exists
         model_loaded = False
+        model_classes = []
         if hasattr(config, 'model_path') and config.model_path:
             import os
             # Handle both relative and absolute paths
@@ -353,8 +354,9 @@ async def load_profile():
                     # Update config with absolute path
                     config.model_path = absolute_model_path
                     reload_model(absolute_model_path)
+                    model_classes = get_model_classes(absolute_model_path)
                     model_loaded = True
-                    print(f"[Profile] Model loaded: {model_filename}")
+                    print(f"[Profile] Model loaded: {model_filename} with classes: {model_classes}")
                 except Exception as model_err:
                     print(f"[Profile] Failed to load model: {model_err}")
             else:
@@ -368,7 +370,8 @@ async def load_profile():
         return {
             "success": True, 
             "message": "Profile loaded" + (" (model loaded)" if model_loaded else ""),
-            "config": config.to_dict()
+            "config": config.to_dict(),
+            "model_classes": model_classes
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
